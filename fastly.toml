@@ -1,0 +1,64 @@
+# This file describes a Fastly Compute package. To learn more visit:
+# https://www.fastly.com/documentation/reference/compute/fastly-toml
+
+authors = ["bharwani@gmail.com"]
+description = "Premier League daily digest — yesterday's results, today's and tomorrow's fixtures, served from the edge."
+language = "javascript"
+manifest_version = 3
+name = "premier-league-digest"
+service_id = "f8OZ2KV4alOOQcKzjRosam"
+
+[local_server]
+
+  [local_server.backends]
+
+    [local_server.backends.footballdata]
+      override_host = "api.football-data.org"
+      url = "https://api.football-data.org"
+
+    [local_server.backends.thesportsdb]
+      override_host = "www.thesportsdb.com"
+      url = "https://www.thesportsdb.com"
+
+    [local_server.backends.apifootball]
+      override_host = "v3.football.api-sports.io"
+      url = "https://v3.football.api-sports.io"
+
+    [local_server.backends.scorebat]
+      override_host = "www.scorebat.com"
+      url = "https://www.scorebat.com"
+
+  [local_server.kv_stores]
+    epl_favorites = []
+
+[scripts]
+  build = "npm run build"
+
+[setup]
+
+  [setup.backends]
+
+    [setup.backends.footballdata]
+      address = "api.football-data.org"
+      description = "Football-Data.org (primary: Premier League fixtures, results, teams)"
+      port = 443
+
+    [setup.backends.thesportsdb]
+      address = "www.thesportsdb.com"
+      description = "TheSportsDB free events feed (fallback fixtures/results)"
+      port = 443
+
+    [setup.backends.apifootball]
+      address = "v3.football.api-sports.io"
+      description = "API-Football (goal-scorer/event enrichment)"
+      port = 443
+
+    [setup.backends.scorebat]
+      address = "www.scorebat.com"
+      description = "Scorebat Video API (match highlights, if a token is configured)"
+      port = 443
+
+  [setup.kv_stores]
+
+    [setup.kv_stores.epl_favorites]
+      description = "Per-user favorite clubs & players, keyed by email"
