@@ -20,7 +20,7 @@ served from the edge on **Fastly Compute** (JavaScript).
   (games, form, goals for/against, clean sheets), fetched from API-Football and rendered by
   Compute itself — the API key stays server-side, never in the page.
 
-## Data sources
+## Data source
 
 Three keyed APIs, each doing one narrow job, plus one free fallback:
 
