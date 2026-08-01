@@ -1,5 +1,7 @@
 # ⚽ Premier League — Daily Digest (Fastly Compute)
 
+[![CI](https://github.com/bharwani/premier_league_digest/actions/workflows/ci.yml/badge.svg)](https://github.com/bharwani/premier_league_digest/actions/workflows/ci.yml)
+
 A punchy, friend-texting-you-the-highlights daily briefing for the **English Premier League**,
 served from the edge on **Fastly Compute** (JavaScript).
 
@@ -14,6 +16,9 @@ served from the edge on **Fastly Compute** (JavaScript).
 - **Favorites** — follow 3 clubs + 5 players; they're highlighted in gold with a ⭐ so
   they pop when scanning. Stored at the edge in a **KV Store** (edge key-value database)
   keyed by email; a cookie acts as a lightweight "login" (personalization at the edge).
+- **Season stats** — every club gets a small **📊** link to that team's season statistics
+  (games, form, goals for/against, clean sheets), fetched from API-Football and rendered by
+  Compute itself — the API key stays server-side, never in the page.
 
 ## Data sources
 
@@ -27,10 +32,10 @@ Three keyed APIs, each doing one narrow job, plus one free fallback:
    via the free test key `123` (publicly documented, not a real secret). Also supplies team
    badge images so the fallback path still looks right.
 3. **[API-Football](https://www.api-football.com/)** — goal-scorer/event detail for
-   *yesterday's finished matches only*. Its free tier is a tight 100 requests/day, so it's
-   deliberately scoped narrow and cached hard (6h) rather than used as a primary source.
-   It has no shared match id with the other providers, so a finished match is looked up by
-   kickoff date + team name.
+   *yesterday's finished matches only*, plus the per-team **season stats** link (`/team-stats`).
+   Its free tier is a tight 100 requests/day, so it's deliberately scoped narrow and cached hard
+   (6h) rather than used as a primary source. It has no shared match/team id with the other
+   providers, so matches and clubs are looked up by fuzzy name match, not by id.
 4. **[Scorebat Video API](https://www.scorebat.com/video-api/docs/)** — match highlight
    videos for finished matches, when a title/competition match is found in the feed. The old
    no-auth free feed has been retired; a registered Developer plan token is now required
@@ -93,10 +98,14 @@ fastly compute serve   # Viceroy at http://127.0.0.1:7676
 
 Then open <http://127.0.0.1:7676/> (try `?tz=America/New_York`).
 
-Routes: `/` (digest) · `/healthz` (liveness).
+Routes: `/` (digest) · `/healthz` (liveness) · `/team-stats?team=<id>` (season stats).
 
 Works with zero API keys configured (TheSportsDB fallback carries the page); add keys via the
-Secret Store (below) to get Football-Data.org as primary, scorer detail, and video highlights.
+Secret Store (below) to get Football-Data.org as primary, scorer detail, video highlights, and
+season stats links.
+
+CI (`.github/workflows/ci.yml`) runs `npm run build` + the datetime self-check on every push/PR
+to `main`.
 
 ## API key setup
 
