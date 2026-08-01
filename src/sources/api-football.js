@@ -59,6 +59,44 @@ function minuteLabel(time) {
   return `${time ? time.elapsed : ""}${extra ? `+${extra}` : ""}`;
 }
 
+// EPL club list (id + name), for resolving a club's API-Football numeric id — cached
+// hard via getJson like everything else here, since the club list barely changes.
+export async function fetchTeamIds(now) {
+  const key = await getApiFootballKey();
+  if (!key) return [];
+  try {
+    const season = currentSeasonYear(now);
+    const data = await getJson(`/teams?league=${API_FOOTBALL.leagueId}&season=${season}`, key);
+    return (data.response || []).map((t) => ({ id: t.team.id, name: t.team.name }));
+  } catch {
+    return [];
+  }
+}
+
+// Fuzzy-match a match's team name against the fetchTeamIds() list. null on no match,
+// which is what tells render.js to skip the "season stats" link for that team.
+export function resolveTeamId(teamList, name) {
+  const hit = teamList.find((t) => namesMatch(t.name, name));
+  return hit ? hit.id : null;
+}
+
+// Team season statistics, proxied through Compute for /team-stats so the API-Football
+// key stays server-side (never sent to the browser, unlike API-Football's own JS widgets).
+export async function fetchTeamStatistics(teamId, now) {
+  const key = await getApiFootballKey();
+  if (!key) return null;
+  try {
+    const season = currentSeasonYear(now);
+    const data = await getJson(
+      `/teams/statistics?league=${API_FOOTBALL.leagueId}&season=${season}&team=${teamId}`,
+      key,
+    );
+    return data.response || null;
+  } catch {
+    return null;
+  }
+}
+
 // Enrich a finished match with goal scorers, in place. Never throws — any lookup miss
 // just leaves match.scorers as [].
 export async function attachScorers(match) {
