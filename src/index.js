@@ -6,10 +6,10 @@
 
 import { fetchMatches, fetchTeams } from "./sources/football-data.js";
 import { fetchResultsFallback, fetchFixturesFallback } from "./sources/thesportsdb.js";
-import { attachScorers } from "./sources/api-football.js";
+import { attachScorers, fetchTeamIds, resolveTeamId, fetchTeamStatistics } from "./sources/api-football.js";
 import { getScorebatToken, highlightFor } from "./sources/scorebat.js";
 import { talkingPointFor } from "./talking-points.js";
-import { renderHtml } from "./render.js";
+import { renderHtml, renderTeamStats } from "./render.js";
 import {
   loadFavorites,
   saveFavorites,
@@ -39,6 +39,17 @@ async function handle(event) {
   }
   if (url.pathname === "/favicon.ico") {
     return new Response(null, { status: 204 });
+  }
+
+  // Season-stats link target: Compute fetches API-Football server-side (key stays in
+  // Secret Store) and renders the page itself, instead of embedding API-Football's own
+  // JS widget, which would put the key in the page source.
+  if (url.pathname === "/team-stats") {
+    const teamId = Number(url.searchParams.get("team"));
+    const stats = teamId ? await fetchTeamStatistics(teamId, now) : null;
+    return new Response(renderTeamStats(stats), {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
+    });
   }
 
   // --- Favorites account actions (form POSTs) ---
@@ -148,6 +159,15 @@ async function buildDigest(zone, now) {
     const [past, next] = await Promise.all([fetchResultsFallback(), fetchFixturesFallback()]);
     matches = [...past, ...next];
     sources.TheSportsDB = matches.length > 0;
+  }
+
+  // Resolve each team's API-Football numeric id (for the "season stats" link) by fuzzy
+  // name match — cheap, since fetchTeamIds() is a single edge-cached call (see getJson's
+  // TTL.scorersFinished in api-football.js), and stays [] (no links rendered) without a key.
+  const afTeams = await fetchTeamIds(now);
+  for (const m of matches) {
+    m.home.afId = resolveTeamId(afTeams, m.home.name);
+    m.away.afId = resolveTeamId(afTeams, m.away.name);
   }
 
   // Bucket by local calendar date.

@@ -16,13 +16,20 @@ function crestImg(t) {
   return `<span class="crest crest-fallback">${esc(initials)}</span>`;
 }
 
+function statLink(t) {
+  if (!t.afId) return "";
+  const name = esc(t.name);
+  return ` <a class="stat-link" href="/team-stats?team=${t.afId}" title="${name} season stats" target="_blank" rel="noopener">📊</a>`;
+}
+
 function teamLine(t, fav) {
   const name = esc(t.name);
   const crest = crestImg(t);
+  const stat = statLink(t);
   if (t.code && fav.clubs.has(t.code)) {
-    return `${crest} <span class="fav-team">${name} ⭐</span>`;
+    return `${crest} <span class="fav-team">${name} ⭐</span>${stat}`;
   }
-  return `${crest} ${name}`;
+  return `${crest} ${name}${stat}`;
 }
 
 function cardHasFav(m, fav) {
@@ -190,6 +197,53 @@ function banner(loginNote, fav) {
   return "";
 }
 
+// --- Team season stats (/team-stats) --------------------------------------
+
+// Proxied page for a per-team "season stats" link — see index.js's /team-stats route
+// for why this is server-rendered instead of embedding API-Football's own JS widget.
+export function renderTeamStats(stats) {
+  const shell = (body) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📊 Season Stats</title>
+<style>
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #14361f, #0a0f0d 60%); color: #e8f0ea; }
+  .wrap { max-width: 420px; margin: 0 auto; padding: 24px 18px 60px; }
+  a.back { color: #9fd6ff; font-size: .85rem; text-decoration: none; }
+  h1 { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; margin: 14px 0 0; }
+  h1 img { width: 32px; height: 32px; object-fit: contain; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #ffffff14; font-size: .92rem; }
+  th { color: #93b4a1; font-weight: 600; }
+  td { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: #8fb39c; padding: 10px 2px; }
+</style></head>
+<body><div class="wrap"><a class="back" href="/">← Back to digest</a>${body}</div></body></html>`;
+
+  if (!stats) {
+    return shell(`
+    <h1>📊 Stats unavailable</h1>
+    <p class="empty">No API-Football key configured, or this team's season data couldn't be found.</p>`);
+  }
+
+  const team = stats.team || {};
+  const fx = stats.fixtures || {};
+  const g = stats.goals || {};
+  const row = (label, v) => `<tr><th>${esc(label)}</th><td>${esc(v ?? "—")}</td></tr>`;
+  return shell(`
+    <h1>${team.logo ? `<img src="${esc(team.logo)}" alt="">` : ""}${esc(team.name || "Team")} — Season Stats</h1>
+    <table>
+      ${row("Form", stats.form)}
+      ${row("Played", fx.played?.total)}
+      ${row("Won", fx.wins?.total)}
+      ${row("Drawn", fx.draws?.total)}
+      ${row("Lost", fx.loses?.total)}
+      ${row("Goals for", g.for?.total?.total)}
+      ${row("Goals against", g.against?.total?.total)}
+      ${row("Clean sheets", stats.clean_sheet?.total)}
+    </table>`);
+}
+
 // --- Page -----------------------------------------------------------------
 
 export function renderHtml(digest) {
@@ -266,6 +320,8 @@ export function renderHtml(digest) {
   .crest-fallback { display: inline-flex; align-items: center; justify-content: center;
     width: 20px; height: 20px; border-radius: 5px; background: #ffffff14; color: #b8e0c6;
     font-size: .58rem; font-weight: 800; vertical-align: -5px; }
+  .stat-link { text-decoration: none; font-size: .78rem; opacity: .75; }
+  .stat-link:hover { opacity: 1; }
   .scorers { font-size: .85rem; color: #cfe6d6; margin-top: 9px; }
   .scorers .crest, .scorers .crest-fallback { width: 15px; height: 15px; vertical-align: -3px; font-size: .5rem; }
   .point { font-size: .9rem; color: #ffe9a8; margin-top: 7px; font-style: italic; }
